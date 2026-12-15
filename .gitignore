@@ -1,0 +1,24 @@
+# made from the game: never commit
+/work/
+/out/
+/build*/
+/switch/game/build*/
+/switch/game/romfs/
+*.nro
+*.elf
+*.nacp
+*.exe
+*.dll
+*.lto
+*.ren
+*.REZ
+*.rez
+*.rrd
+*.sav
+recomp_*.c
+recomp_decl.h
+# build leftovers
+*.o
+*.obj
+*.map
+*_log.txt

@@ -1,0 +1,29 @@
+# Build the recompiled program for the host (needs gcc/clang + make; in MSYS2: pacman -S make).
+#   make -f runtime/Makefile.host -j8 LIFTED=/c/Users/you/Downloads/avp2_lifted
+# Use OPT=-O0 for a much faster (but slower-running) build while testing.
+LIFTED ?= lifted
+RUNTIME := $(dir $(lastword $(MAKEFILE_LIST)))
+# GAME=ph: the expansion Primal Hunt (runtime/rt_game.h); needs its own LIFTED, MODULES and BUILD
+# GAME=mp: AVP2 with the Master Server Patch (avp2msp_lifted_cshell in MODULES, the other lifted folders are the original ones)
+GAME ?=
+WRAPS := $(if $(filter ph,$(GAME)),f_11006fd0 f_1107fac0 f_1114ab20 f_11067f80,$(if $(filter mp,$(GAME)),f_11006b70 f_1107ca50 f_00434290 f_1113e3e0 f_11064390,f_11006be0 f_1107a9a0 f_11128800 f_11063b30))
+OPT ?= -O1
+CFLAGS += -std=gnu11 $(OPT) -w -I$(RUNTIME) -I$(LIFTED) $(if $(filter ph,$(GAME)),-DGAME_PH)$(if $(filter mp,$(GAME)),-DGAME_MP)
+# MODULES: extra lifted-DLL folders (avp2recomp --lift-module), e.g. MODULES=/c/Users/you/Downloads/avp2_lifted_cshell
+MODULES ?=
+SRCS := $(wildcard $(LIFTED)/recomp_*.c) $(foreach d,$(MODULES),$(wildcard $(d)/recomp_*.c)) $(addprefix $(RUNTIME),rt.c rt_env.c rt_imports.c rt_bind.c rt_files.c rt_win.c rt_dinput.c rt_render.c rt_hostwin.c rt_thread.c rt_ddraw.c rt_raster.c rt_swr.c rt_rrdump.c rt_audio.c rt_music.c rt_dmusic.c rt_font.c rt_mods.c rt_net.c hook_menu.c run_host.c)
+# BUILD: a suffix for the objects and the program, so builds with different OPT live side by side
+#   (BUILD=_O1 OPT=-O1 builds avp2_host_O1.exe from recomp_NNN_O1.o; the default, empty, is the old layout)
+BUILD ?=
+comma := ,
+OBJS := $(SRCS:.c=$(BUILD).o)
+# the software rasterizer is optimised even in -O0 builds
+$(RUNTIME)rt_raster$(BUILD).o $(RUNTIME)rt_swr$(BUILD).o $(RUNTIME)rt_audio$(BUILD).o $(RUNTIME)rt_music$(BUILD).o: CFLAGS += -O2 -g
+avp2_host$(BUILD): $(OBJS)
+	$(CC) -o $@ $(OBJS) $(if $(findstring cshell,$(MODULES)),$(foreach w,$(WRAPS),-Wl$(comma)--wrap=$(w))) -lm -lgdi32 -luser32 -lwinmm -lws2_32
+# a changed runtime header rebuilds every runtime object (rt.h too: touch the lifted folders or delete their .o by hand when its inline code changes)
+$(patsubst %.c,%$(BUILD).o,$(filter $(RUNTIME)%,$(SRCS))): $(wildcard $(RUNTIME)*.h)
+%$(BUILD).o: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+clean:
+	rm -f $(OBJS) avp2_host$(BUILD)

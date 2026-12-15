@@ -1,0 +1,8 @@
+my $h=`perl switch/game/icon/icon.pl`;
+my %m=('#2fd0ff'=>'#ff9d2f','#0d4150'=>'#5a2c0c','#052029'=>'#2a1205','#010507'=>'#070301','#5fe4ff'=>'#ffc15f','#d8fbff'=>'#fff0d8','#7dff4a'=>'#ff8a1e','#d9ff8a'=>'#ffe29a','#93ef4e'=>'#ffa63a','#2f8f4a'=>'#a8521c','#4fae48'=>'#c8752a','#3d8a45'=>'#a8622a','#3a5a4c'=>'#6a4a2c','#14241f'=>'#2a1a10','#060c0b'=>'#0e0805','#79b58a'=>'#d8a068','#86c894'=>'#e0a870','#f2fff0'=>'#fffaf0','#b4f07a'=>'#ffc46a','#4c9c2c'=>'#c8621a','#06200a'=>'#241003','#050b0a'=>'#0c0704');
+$h=~s/(#[0-9a-f]{6})/$m{$1}||$1/ge;
+my $d=''; my @s=([905,330,60,150,20,330],[925,385,40,150,10,330],[900,430,30,170,-10,350],[860,455,20,180,-20,350],[812,462,10,170,-25,330],[765,470,0,150,-30,290]);
+for(@s){ my($x,$y,$a,$b,$c,$e)=@$_; my $p="M$x $y q$a $b $c $e"; $d.="<path d='$p' stroke='#ffa63a' stroke-width='44'/><path d='$p' stroke='#1a0f08' stroke-width='35'/>"; for my $t (.35,.62,.86){ my $u=1-$t; my $px=$x+2*$u*$t*$a+$t*$t*$c; my $py=$y+2*$u*$t*$b+$t*$t*$e; $d.=sprintf "<rect x='%d' y='%d' width='44' height='15' rx='6' fill='#e8a850' stroke='none'/>",$px-22,$py-7; } }
+$h=~s{(<g fill="none" stroke="[^"]+" stroke-width="13")}{<g fill="none" stroke-linecap="round">$d</g>$1};
+$h=~s{<g font-family.*?</g>}{my $o=''; for (['PRIMAL',850,152,640],['HUNT',992,158,480]) { my($t,$y,$z,$w)=@$_; $o.="<text x='512' y='$y' font-size='$z' textLength='$w' lengthAdjust='spacingAndGlyphs' fill='url(#tx)' stroke='#241003' stroke-width='14' paint-order='stroke' stroke-linejoin='round'>$t</text>"; } "<g font-family='Bahnschrift,Arial Black' font-weight='700' text-anchor='middle'>$o</g>"}se;
+$h=~s/<rect y="740"/<rect y="690"/; $h=~s/height="284"/height="334"/; print $h;
