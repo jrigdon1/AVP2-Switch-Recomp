@@ -339,6 +339,7 @@ DiscoveryResult discover(const PeImage& pe, const FuncList& seeds, const Discove
     if (opt.scanDataPtrs) {
         // Code addresses used as immediates: `push offset stub`, `mov r32, offset fn`, `mov [mem], offset fn`.
         // VC6 registers its exception-unwind stubs this way, so they never appear as call targets.
+        const std::set<uint32_t> relocs(pe.relocations().begin(), pe.relocations().end());
         for (int pass = 0; pass < 4; ++pass) {
             std::set<uint32_t> cand;
             for (const auto& fk : c.res.funcs)
@@ -348,6 +349,28 @@ DiscoveryResult discover(const PeImage& pe, const FuncList& seeds, const Discove
                                  (in.opcode == 0x68 || (in.opcode >= 0xB8 && in.opcode <= 0xBF) || (in.opcode == 0xC7 && in.hasModrm && in.reg == 0));
                     uint32_t v = (uint32_t)in.imm;
                     if (isOff && pe.isCodeVA(v) && c.entryCandidate(v)) cand.insert(v);
+                    // VC6 without branches: `cond ? fn : 0` = neg/sbb eax,eax / and eax, offset fn;  `cond ? f1 : f2` = ... and eax, f1 - f2 / add eax, offset f2.
+                    // In an image with relocations the operand must be a relocated one; without them (the exe) the sbb in front has to be there.
+                    auto arith = [](const Insn& i, uint8_t sub, uint32_t eaxForm) {
+                        return i.immSize && !i.opsize16 && (i.opcode == eaxForm || ((i.opcode == 0x81 || i.opcode == 0x83) && i.hasModrm && i.mod == 3 && i.reg == sub));
+                    };
+                    bool isAnd = arith(in, 4, 0x25), isAdd = arith(in, 0, 0x05);
+                    if (in.immSize == 4 && !isOff && pe.isCodeVA(v)) {
+                        bool ok;
+                        if (!pe.relocations().empty()) ok = relocs.count(in.va + in.len - 4) != 0;
+                        else {
+                            ok = false;
+                            auto p = ik.first == fk.second.insns.begin()->first ? fk.second.insns.end() : std::prev(fk.second.insns.find(ik.first));
+                            if (isAnd && p != fk.second.insns.end()) ok = p->second.opcode == 0x1B && p->second.hasModrm && p->second.mod == 3 && p->second.reg == p->second.rm;
+                            if (isAdd && p != fk.second.insns.end()) ok = arith(p->second, 4, 0x25);
+                        }
+                        if (ok && c.entryCandidate(v)) cand.insert(v);
+                        if (ok && isAdd && ik.first != fk.second.insns.begin()->first) {
+                            const Insn& a = std::prev(fk.second.insns.find(ik.first))->second;
+                            uint32_t w = v + (uint32_t)a.imm;
+                            if (arith(a, 4, 0x25) && pe.isCodeVA(w) && c.entryCandidate(w)) cand.insert(w);
+                        }
+                    }
                 }
             bool any = false;
             for (uint32_t v : cand) if (c.entryCandidate(v) && c.tryCandidate(v, "immptr")) any = true;

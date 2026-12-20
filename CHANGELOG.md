@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.1
+- Fixed a crash in the middle of a level ("rt_call: no guest function ... at 0x1217a8a0" at the end of the log). The translator missed functions whose address the game picks
+  with `and` or `add`; three were missing in Aliens vs Predator 2 and three in Primal Hunt. Build again to get the fix: the translation is redone for you
+
 ## 0.3.0
 First public version.
 - Aliens vs Predator 2 1.0.9.6 and Primal Hunt 1.0.2.2: single player
